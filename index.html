@@ -94,10 +94,10 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
 #hello img{width:60px;height:60px}
 .box{border-radius:28px;padding:12px}
 .box textarea{display:block;padding:2px 6px 10px}
-.row button{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--bg)}
-.row #send{background:var(--c);color:#061629;margin:0;font-size:20px}
-.row #mic.on{background:var(--c);color:#061629}
-.row .sp{flex:1}
+.box .row button:not(.chip){width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--bg)}
+.box .row #send{background:var(--c);color:#061629;margin:0;font-size:20px}
+.box .row #mic.on{background:var(--c);color:#061629}
+.box .row .sp{flex:1}
 .chip{display:flex;align-items:center;background:var(--bg);border-radius:22px;padding:0 8px;height:40px;min-width:0}
 .chip select{appearance:none;background:none;border:0;font-size:14px;padding:0 4px;min-width:0;text-overflow:ellipsis}
 .chip #model{color:var(--tx);font-weight:600;width:96px}
@@ -110,6 +110,21 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
 .acts button{width:36px;height:34px;display:grid;place-items:center;border-radius:10px}
 .acts button.on{color:var(--c);background:var(--card)}
 .user+.user{margin-top:-14px}
+.chip{border:0;gap:6px;padding:0 14px;font-size:14px;white-space:nowrap;overflow:hidden}
+.chip b{font-weight:600}
+.chip span{color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+#sheet{margin:auto auto 0;width:100%;max-width:560px;max-height:85dvh;border:0;border-radius:28px 28px 0 0;background:#08192f;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+#sheet::backdrop{background:#000a}
+.shead{display:flex;align-items:center;margin-bottom:12px}
+.shead button{width:40px;height:40px;padding:0;border:0;font-size:20px;flex:none}
+.shead b{flex:1;text-align:center;margin-right:40px}
+.group{background:var(--card);border-radius:18px;overflow:hidden;margin-bottom:12px}
+#sheet .opt{display:flex;align-items:center;width:100%;text-align:left;border:0;border-radius:0;border-bottom:2px solid #08192f;padding:12px 16px;gap:10px}
+.opt div{flex:1}
+.opt small{display:block;color:var(--mut);font-size:13px}
+.opt em{font-style:normal;font-size:12px;background:var(--bg);color:var(--mut);border-radius:12px;padding:2px 8px;margin-left:8px}
+.opt i{font-style:normal;color:var(--c);font-size:20px}
+#sheet .opt:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -132,10 +147,12 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
       <textarea id="in" rows="1" placeholder="Responde a Celestial"></textarea>
       <div class="row">
         <button id="plus" aria-label="Adjuntar">＋</button>
-        <div class="chip"><select id="model" aria-label="Modo"></select><select id="effort" aria-label="Esfuerzo">
+        <button class="chip" id="pick" aria-label="Elegir modo y esfuerzo"></button><div hidden><select id="model" aria-label="Modo"></select><select id="effort" aria-label="Esfuerzo">
           <option value="low">Bajo</option>
           <option value="medium">Medio</option>
           <option value="high">Alto</option>
+          <option value="extra">Extra</option>
+          <option value="max">Máx</option>
         </select></div>
         <span class="sp"></span>
         <button id="mic" aria-label="Dictar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
@@ -155,7 +172,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <b>Mis instrucciones</b>
   <textarea id="rules" rows="4" placeholder="Ej: respondé corto, en español y sin rodeos"></textarea>
   <b>Token de GitHub</b>
-  <p class="meta">Opcional. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear token</a> con permiso Contents: Read and write.</p>
+  <p class="meta">Opcional: podés dejarlo vacío. Solo sirve para que la IA lea y suba archivos de tus repos. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear token</a> con permiso Contents: Read and write.</p>
   <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
   <button id="dlall">Descargar todos los chats</button>
   <div class="row"><button id="save">Guardar</button><button id="close">Cerrar</button></div>
@@ -168,6 +185,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <p class="meta" id="ghmsg"></p>
   <div class="row"><button id="ghok"></button><button id="ghclose">Cerrar</button></div>
 </dialog>
+<dialog id="sheet"><div class="shead"><button id="sback" aria-label="Volver"></button><b id="stitle"></b></div><div id="sbody"></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -183,16 +201,43 @@ const MODES={
   galaxy:{name:'Galaxy · veloz',id:'gemini-3.1-flash-lite',effort:'fast',extra:'Respondé breve y directo.'}
 };
 for(const[k,m]of Object.entries(MODES))$('model').add(new Option(m.name,k));
-const effortName={fast:'rápido',low:'bajo',medium:'medio',high:'alto'};
+const effortName={extra:'extra',max:'máximo',fast:'rápido',low:'bajo',medium:'medio',high:'alto'};
 let rules=store.get('rules',''),userEffort=store.get('effort2','fast');
 $('effort').add(new Option('⚡ Rápido','fast'),0);
 function syncEffort(){
   const f=MODES[$('model').value].effort;
   $('effort').value=f||userEffort;
-  $('effort').disabled=!!f
+  $('effort').disabled=!!f;
+  $('pick').innerHTML='<b>'+MODES[$('model').value].name.split(' ·')[0]+'</b><span>'+$('effort').selectedOptions[0].text+'</span>'
+}
+const INFO={celestial:'El modo completo: código, ideas y todo',orion:'Plugins, mods y apps',stellar:'Para estudiar y entender',aurora:'Para el uso diario',cosmos:'Ideas y creatividad',galaxy:'El más rápido'};
+const EFFORTS=[['fast','⚡ Rápido','Predeterminado'],['low','Bajo'],['medium','Medio','Recomendado'],['high','Alto'],['extra','Extra'],['max','Máx','Usa el doble de cupo']];
+function option(title,small,badge,on,fn){
+  const b=document.createElement('button');b.className='opt';
+  b.innerHTML='<div>'+esc(title)+(badge?'<em>'+esc(badge)+'</em>':'')+(small?'<small>'+esc(small)+'</small>':'')+'</div>'+(on?'<i>✓</i>':'');
+  b.onclick=fn;return b
+}
+function sheet(view){
+  const body=$('sbody'),group=document.createElement('div');group.className='group';body.innerHTML='';body.append(group);
+  $('stitle').textContent=view==='effort'?'Esfuerzo':'Seleccioná un modo';
+  $('sback').textContent=view==='effort'?'←':'✕';
+  $('sback').onclick=()=>view==='effort'?sheet():$('sheet').close();
+  const pickValue=(id,v)=>{$(id).value=v;$(id).onchange({target:$(id)});syncEffort();$('sheet').close()};
+  if(view==='effort'){
+    EFFORTS.forEach(([v,n,badge])=>group.append(option(n,'',badge,$('effort').value===v,()=>pickValue('effort',v))));
+    const p=document.createElement('p');p.className='meta';p.textContent='Más esfuerzo da respuestas más completas, pero tarda más y gasta antes el cupo gratis. Máx escribe un borrador y después lo revisa.';body.append(p)
+  }else{
+    for(const[k,m]of Object.entries(MODES))group.append(option(m.name.split(' ·')[0],INFO[k],'',$('model').value===k,()=>pickValue('model',k)));
+    const more=document.createElement('div');more.className='group';
+    const row=option('Esfuerzo','',$('effort').selectedOptions[0].text,false,()=>sheet('effort'));
+    row.disabled=$('effort').disabled;row.insertAdjacentHTML('beforeend','<i>›</i>');
+    more.append(row);body.append(more)
+  }
 }
 $('model').value=MODES[store.get('mode','celestial')]?store.get('mode','celestial'):'celestial';
 syncEffort();
+$('pick').onclick=()=>{sheet();$('sheet').showModal()};
+$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').close()};
 $('model').onchange=e=>{store.set('mode',e.target.value);syncEffort()};
 $('effort').onchange=e=>{userEffort=e.target.value;store.set('effort2',userEffort)};
 
@@ -377,14 +422,23 @@ async function reply(old){
     const first=effort==='fast'?LITE[0]:mode.id;
     const ids=[...new Set([first,mode.id,...Object.values(MODES).map(m=>m.id)])];
     let res,used;
+    const deep=effort==='extra'||effort==='max';
+    const levelFor=id=>effort==='fast'?(LITE.includes(id)?'minimal':'low'):deep?'high':effort;
+    let contents=history.slice(-21);
+    if(effort==='max'){
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+first+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:(mode.extra||'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},contents,generationConfig:{thinkingConfig:{thinkingLevel:'high'}}})});
+      const draft=r.ok?((await r.json()).candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''):'';
+      if(draft)contents=[...contents,{role:'model',parts:[{text:draft}]},{role:'user',parts:[{text:'Revisá tu borrador anterior: corregí errores y completá lo que falte. Devolvé solo la respuesta final, sin mencionar la revisión.'}]}];
+      else bot.tag+=' · sin revisión'
+    }
     for(used of ids){
-      const level=effort==='fast'?(LITE.includes(used)?'minimal':'low'):effort;
+      const level=levelFor(used);
       res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+used+':streamGenerateContent?alt=sse',{
         method:'POST',signal:ctrl.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. Respondé en el idioma del usuario. Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Si te preguntan qué modelo hay detrás, decí que es '+used+' de Google. '+(mode.extra||'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
-          contents:history.slice(-21),
+          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. Respondé en el idioma del usuario. Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Si te preguntan qué modelo hay detrás, decí que es '+used+' de Google. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
+          contents,
           generationConfig:{thinkingConfig:{thinkingLevel:level}}
         })
       });
