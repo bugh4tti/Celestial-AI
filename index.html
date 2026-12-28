@@ -39,7 +39,11 @@ header img{width:30px;height:30px;border-radius:50%}
 .bot p{margin-bottom:8px}
 .bot code{background:var(--card);border-radius:5px;padding:1px 5px;font-size:14px}
 .code{background:#020a15;border:1px solid var(--line);border-radius:12px;margin:8px 0}
-.code button{display:block;margin-left:auto;padding:4px 12px;color:var(--c);font-size:13px}
+.bar{display:flex;align-items:center;gap:4px;padding:2px 6px 2px 14px}
+.bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar button{padding:4px 8px;color:var(--c);font-size:13px}
+#gh{font-size:20px;flex:none}
+dialog select{width:100%;background:var(--bg);padding:9px;margin:8px 0}
 .code pre{overflow:auto;padding:0 14px 12px}
 .code code{background:none;padding:0}
 .meta{color:var(--mut);font-size:12px}
@@ -50,7 +54,7 @@ textarea{width:100%;background:none;border:0;outline:0;resize:none;max-height:16
 .row{display:flex;gap:6px;align-items:center}
 select{background:var(--card);border:0;color:var(--c2);font-size:13px;min-width:0}
 #send{margin-left:auto;background:var(--c);color:#061629;width:38px;height:38px;border-radius:12px;font-weight:700;flex:none}
-dialog{background:var(--card);color:var(--tx);border:1px solid var(--c);border-radius:16px;padding:18px;width:min(92vw,420px);margin:auto}
+dialog{overflow:auto;background:var(--card);color:var(--tx);border:1px solid var(--c);border-radius:16px;padding:18px;width:min(92vw,420px);margin:auto}
 dialog input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;margin:10px 0}
 dialog a{color:var(--c)}
 dialog textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;margin:10px 0}
@@ -69,7 +73,9 @@ dialog button{padding:8px 14px;border-radius:10px;border:1px solid var(--line)}
   <section id="chat"><div class="wrap" id="msgs"></div></section>
   <footer><div class="box">
     <textarea id="in" rows="1" placeholder="¿En qué te ayudo hoy?"></textarea>
+    <div class="meta" id="att"></div>
     <div class="row">
+      <button id="gh" aria-label="Adjuntar de GitHub">📎</button>
       <select id="model" aria-label="Modelo"></select>
       <select id="effort" aria-label="Esfuerzo">
         <option value="low">Esfuerzo bajo</option>
@@ -86,7 +92,18 @@ dialog button{padding:8px 14px;border-radius:10px;border:1px solid var(--line)}
   <input id="key" type="password" autocomplete="off" placeholder="Pegá tu clave">
   <b>Mis instrucciones</b>
   <textarea id="rules" rows="4" placeholder="Ej: respondé corto, en español y sin rodeos"></textarea>
+  <b>Token de GitHub</b>
+  <p class="meta">Opcional. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear token</a> con permiso Contents: Read and write.</p>
+  <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
   <div class="row"><button id="save">Guardar</button><button id="close">Cerrar</button></div>
+</dialog>
+<dialog id="ghd">
+  <b id="ghtitle"></b>
+  <select id="repo" aria-label="Repositorio"></select>
+  <select id="file" aria-label="Archivo"></select>
+  <input id="path" placeholder="Ruta del archivo, ej: src/Main.java">
+  <p class="meta" id="ghmsg"></p>
+  <div class="row"><button id="ghok"></button><button id="ghclose">Cerrar</button></div>
 </dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -96,7 +113,7 @@ const LITE=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const MODES={
   max:{name:'Celestial Max',info:'máxima calidad',id:'gemini-3.8-flash',effort:'high',extra:'Pensá a fondo y revisá tu respuesta antes de entregarla.'},
   delta:{name:'Delta 6.1',info:'el mejor general',id:'gemini-3.8-flash'},
-  nova:{name:'Nova Código',info:'programación',id:'gemini-3.8-flash',extra:'Sos experto en programación. Entregá código completo que funcione, con las rutas de los archivos, sin pseudocódigo.'},
+  nova:{name:'Nova Código',info:'programación',id:'gemini-3.8-flash',effort:'high',extra:'Sos un desarrollador senior de plugins de Minecraft (Paper, Spigot, Velocity), mods de Fabric, apps Android y webs. Si falta un dato clave, como la versión, preguntalo. Entregá el proyecto completo: cada archivo entero en su propio bloque de código, con la configuración de compilación y, si sirve, un workflow de GitHub Actions. En la primera línea de cada bloque poné el lenguaje, un espacio y la ruta del archivo (ejemplo: ```java src/main/java/Main.java). Sin pseudocódigo, funciones inventadas ni botones sin función. Revisá imports, APIs y versiones antes de responder. No podés compilar, así que no digas que lo probaste.'},
   aurora:{name:'Aurora 4',info:'equilibrado',id:'gemini-3.6-flash'},
   nebulosa:{name:'Nebulosa',info:'creativo',id:'gemini-3.6-flash',extra:'Sé creativo y original: ideas, nombres, historias y diseños.'},
   cometa:{name:'Cometa 2',info:'rápido',id:'gemini-3.5-flash-lite',effort:'low'},
@@ -120,7 +137,7 @@ $('effort').onchange=e=>{userEffort=e.target.value;store.set('effort',userEffort
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function md(t){
   return t.split('```').map((part,i)=>{
-    if(i%2){const code=part.replace(/^[^\n]*\n/,'');return '<div class="code"><button class="copy">Copiar</button><pre><code>'+esc(code)+'</code></pre></div>'}
+    if(i%2){const code=part.replace(/^[^\n]*\n/,''),path=part.split('\n')[0].trim().split(/\s+/)[1]||'';return '<div class="code" data-path="'+esc(path)+'"><div class="bar"><span class="meta">'+esc(path)+'</span><button class="up">Subir a GitHub</button><button class="copy">Copiar</button></div><pre><code>'+esc(code)+'</code></pre></div>'}
     return esc(part).split('\n').map(l=>{
       l=l.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
       if(/^#{1,6} /.test(l))return '<h3>'+l.replace(/^#+ /,'')+'</h3>';
@@ -151,13 +168,74 @@ function render(){
   });
   $('chat').scrollTop=$('chat').scrollHeight
 }
+let token=store.get('token',''),attached=[],upCode=null;
+const b64=s=>btoa(Array.from(new TextEncoder().encode(s),c=>String.fromCharCode(c)).join(''));
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const enc=p=>p.split('/').map(encodeURIComponent).join('/');
+async function gh(url,opt={}){
+  const r=await fetch('https://api.github.com'+url,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error('GitHub '+r.status+': '+(j.message||'sin detalle'));e.status=r.status;throw e}
+  return j
+}
+const ghFail=e=>$('ghmsg').textContent=e.message;
+function showAtt(){$('att').textContent=attached.length?'📎 '+attached.map(a=>a.name).join(', ')+' (tocá para quitar)':''}
+async function loadFiles(){
+  if(upCode!==null)return;
+  $('file').length=0;$('ghmsg').textContent='Cargando archivos…';
+  try{
+    const o=$('repo').selectedOptions[0];
+    const j=await gh('/repos/'+o.value+'/git/trees/'+enc(o.dataset.branch)+'?recursive=1');
+    j.tree.filter(f=>f.type==='blob').forEach(f=>$('file').add(new Option(f.path,f.path)));
+    $('ghmsg').textContent=j.truncated?'El repo es muy grande: la lista está incompleta.':''
+  }catch(e){ghFail(e)}
+}
+async function openGh(code,path){
+  if(!token){$('cfg').click();return}
+  upCode=code;
+  $('ghtitle').textContent=code===null?'Adjuntar un archivo':'Subir a GitHub';
+  $('ghok').textContent=code===null?'Adjuntar':'Subir';
+  $('file').hidden=code!==null;$('path').hidden=code===null;$('path').value=path||'';
+  $('repo').length=0;$('file').length=0;$('ghmsg').textContent='Cargando repos…';$('ghd').showModal();
+  try{
+    const list=await gh('/user/repos?per_page=100&sort=pushed');
+    list.forEach(r=>{const o=new Option(r.full_name,r.full_name);o.dataset.branch=r.default_branch;$('repo').add(o)});
+    $('ghmsg').textContent='';await loadFiles()
+  }catch(e){ghFail(e)}
+}
+async function ghOk(){
+  const repo=$('repo').value,path=upCode===null?$('file').value:$('path').value.trim().replace(/^\/+/,'');
+  if(!repo||!path){$('ghmsg').textContent='Elegí el repo y el archivo.';return}
+  const url='/repos/'+repo+'/contents/'+enc(path);
+  $('ghok').disabled=true;
+  try{
+    if(upCode===null){
+      const f=await gh(url);
+      if(f.encoding!=='base64'||f.size>200000)throw new Error('Ese archivo es demasiado grande.');
+      attached.push({name:path,text:unb64(f.content)});showAtt();$('ghd').close()
+    }else{
+      let sha;
+      try{sha=(await gh(url)).sha}catch(e){if(e.status!==404)throw e}
+      if(confirm((sha?'Se va a REEMPLAZAR ':'Se va a crear ')+path+' en '+repo+'. ¿Seguir?')){
+        await gh(url,{method:'PUT',body:JSON.stringify({message:(sha?'Actualiza ':'Agrega ')+path+' desde Celestial AI',content:b64(upCode),sha})});
+        $('ghmsg').textContent='Listo, subido.'
+      }
+    }
+  }catch(e){ghFail(e)}
+  $('ghok').disabled=false
+}
+$('gh').onclick=()=>openGh(null);
+$('repo').onchange=loadFiles;
+$('ghok').onclick=ghOk;
+$('ghclose').onclick=()=>$('ghd').close();
+$('att').onclick=()=>{attached=[];showAtt()};
 async function send(){
   if(ctrl){ctrl.abort();return}
   const text=$('in').value.trim();if(!text)return;
   if(!key){$('dlg').showModal();return}
   if(!cur){cur={title:text.slice(0,40),msgs:[]};chats.unshift(cur)}
-  cur.msgs.push({role:'user',text});$('in').value='';$('in').style.height='auto';
-  const history=cur.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text}]}));
+  cur.msgs.push({role:'user',text,ctx:attached.map(a=>'\n\nArchivo '+a.name+':\n'+a.text).join('')});attached=[];showAtt();$('in').value='';$('in').style.height='auto';
+  const history=cur.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text+(m.ctx||'')}]}));
   const mode=MODES[$('model').value],effort=$('effort').value;
   const bot={role:'model',text:'',tag:mode.name+' · esfuerzo '+effortName[effort]};
   cur.msgs.push(bot);render();
@@ -209,10 +287,13 @@ $('new').onclick=()=>{if(ctrl)return;cur=null;$('side').classList.remove('open')
 $('menu').onclick=()=>$('side').classList.toggle('open');
 $('chat').onclick=e=>{
   $('side').classList.remove('open');
-  if(e.target.className==='copy')navigator.clipboard.writeText(e.target.nextElementSibling.textContent).then(()=>e.target.textContent='Copiado')
+  const box=e.target.closest('.code');if(!box)return;
+  const code=box.querySelector('code').textContent;
+  if(e.target.className==='copy')navigator.clipboard.writeText(code).then(()=>e.target.textContent='Copiado');
+  if(e.target.className==='up')openGh(code,box.dataset.path)
 };
-$('cfg').onclick=()=>{$('key').value=key;$('rules').value=rules;$('dlg').showModal()};
-$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim();store.set('rules',rules);$('dlg').close()};
+$('cfg').onclick=()=>{$('key').value=key;$('rules').value=rules;$('token').value=token;$('dlg').showModal()};
+$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim();store.set('rules',rules);token=$('token').value.trim();store.set('token',token);$('dlg').close()};
 $('close').onclick=()=>$('dlg').close();
 render();
 </script>
