@@ -1,0 +1,35 @@
+name: Compilar APK
+
+on:
+  push:
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Instalar herramientas de Android
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange
+      - name: Compilar
+        working-directory: android
+        run: |
+          JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
+          mkdir -p build/classes
+          aapt package -f -M AndroidManifest.xml -S res -I $JAR --min-sdk-version 26 --target-sdk-version 34 --version-code ${{ github.run_number }} --version-name 1.0 -F build/base.apk
+          javac --release 8 -encoding UTF-8 -cp $JAR -d build/classes $(find src -name '*.java')
+          dalvik-exchange --dex --min-sdk-version=26 --output=build/classes.dex build/classes
+          (cd build && zip -q base.apk classes.dex)
+          zipalign -f 4 build/base.apk build/aligned.apk
+          apksigner sign --ks prueba.keystore --ks-pass pass:celestial --key-pass pass:celestial --out build/Celestial-AI.apk build/aligned.apk
+          apksigner verify build/Celestial-AI.apk
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.0.${{ github.run_number }} android/build/Celestial-AI.apk --title "Celestial AI 1.0.${{ github.run_number }}" --notes "APK para Android 8 o superior."
