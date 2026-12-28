@@ -169,6 +169,15 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <b>Tu clave de Google AI Studio</b>
   <p class="meta">Se guarda solo en este navegador. Creala en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. No la subas a GitHub.</p>
   <input id="key" type="password" autocomplete="off" placeholder="Pegá tu clave">
+  <b>Idioma de las respuestas</b>
+  <select id="lang">
+    <option value="es">Español</option>
+    <option value="en">English</option>
+    <option value="pt">Português</option>
+    <option value="it">Italiano</option>
+    <option value="fr">Français</option>
+    <option value="auto">Automático (el de tu mensaje)</option>
+  </select>
   <b>Mis instrucciones</b>
   <textarea id="rules" rows="4" placeholder="Ej: respondé corto, en español y sin rodeos"></textarea>
   <b>Token de GitHub</b>
@@ -202,7 +211,7 @@ const MODES={
 };
 for(const[k,m]of Object.entries(MODES))$('model').add(new Option(m.name,k));
 const effortName={extra:'extra',max:'máximo',fast:'rápido',low:'bajo',medium:'medio',high:'alto'};
-let rules=store.get('rules',''),userEffort=store.get('effort2','fast');
+let rules=store.get('rules','Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos y pensá que uso un celular Android.'),userEffort=store.get('effort2','fast');
 $('effort').add(new Option('⚡ Rápido','fast'),0);
 function syncEffort(){
   const f=MODES[$('model').value].effort;
@@ -271,7 +280,7 @@ function speak(m){
   const clean=m.text.replace(/```[\s\S]*?(```|$)/g,' (bloque de código) ').replace(/[*#`>_]/g,'');
   for(const part of clean.match(/[\s\S]{1,2000}(?=\s|$)|[\s\S]{1,2000}/g)||[]){
     if(app&&app.speak)app.speak(part);
-    else{const u=new SpeechSynthesisUtterance(part);u.lang='es-AR';speechSynthesis.speak(u)}
+    else{const u=new SpeechSynthesisUtterance(part);u.lang=lang==='auto'?'es-AR':lang;speechSynthesis.speak(u)}
   }
 }
 function bubble(m){
@@ -297,7 +306,8 @@ function bubble(m){
   if(m.role==='user'){bar.style.justifyContent='flex-end';const f=document.createDocumentFragment();bar.style.margin='-18px 0 18px';f.append(d,bar);return f}
   d.append(bar);return d
 }
-let uname=store.get('uname','');
+let uname=store.get('uname',''),lang=store.get('lang','es');
+const LANGS={es:'Respondé en español.',en:'Always answer in English.',pt:'Responda sempre em português.',it:'Rispondi sempre in italiano.',fr:'Réponds toujours en français.',auto:'Respondé en el idioma del usuario.'};
 function save(){store.set('chats',chats.map(c=>({...c,msgs:c.msgs.map(({img,...m})=>m)})))}
 function render(){
   const box=$('msgs');box.innerHTML='';
@@ -426,7 +436,7 @@ async function reply(old){
     const levelFor=id=>effort==='fast'?(LITE.includes(id)?'minimal':'low'):deep?'high':effort;
     let contents=history.slice(-21);
     if(effort==='max'){
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+first+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:(mode.extra||'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},contents,generationConfig:{thinkingConfig:{thinkingLevel:'high'}}})});
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+first+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:(mode.extra||'')+' '+LANGS[lang]+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},contents,generationConfig:{thinkingConfig:{thinkingLevel:'high'}}})});
       const draft=r.ok?((await r.json()).candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''):'';
       if(draft)contents=[...contents,{role:'model',parts:[{text:draft}]},{role:'user',parts:[{text:'Revisá tu borrador anterior: corregí errores y completá lo que falte. Devolvé solo la respuesta final, sin mencionar la revisión.'}]}];
       else bot.tag+=' · sin revisión'
@@ -437,7 +447,7 @@ async function reply(old){
         method:'POST',signal:ctrl.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. Respondé en el idioma del usuario. Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Si te preguntan qué modelo hay detrás, decí que es '+used+' de Google. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
+          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. '+LANGS[lang]+' Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Si te preguntan qué modelo hay detrás, decí que es '+used+' de Google. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
           contents,
           generationConfig:{thinkingConfig:{thinkingLevel:level}}
         })
@@ -473,7 +483,7 @@ $('send').onclick=send;
 $('in').oninput=e=>{e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'};
 const closeSide=()=>$('side').classList.remove('open');
 const goHome=()=>{if(ctrl)return;cur=null;closeSide();render()};
-const settings=()=>{closeSide();$('key').value=key;$('rules').value=rules;$('token').value=token;$('uname').value=uname;$('dlg').showModal()};
+const settings=()=>{closeSide();$('key').value=key;$('rules').value=rules;$('token').value=token;$('uname').value=uname;$('lang').value=lang;$('dlg').showModal()};
 const pickPhoto=()=>{closeSide();$('menuadd').hidden=true;$('photo').click()};
 $('new').onclick=$('home').onclick=$('tabhome').onclick=goHome;
 $('imgs').onclick=$('tabimg').onclick=$('addimg').onclick=pickPhoto;
@@ -502,7 +512,7 @@ else if(SR){
   let rec=null;$('mic').hidden=false;
   $('mic').onclick=()=>{
     if(rec){rec.stop();return}
-    rec=new SR();rec.lang='es-AR';
+    rec=new SR();rec.lang=lang==='auto'?'es-AR':lang;
     rec.onresult=e=>window.onDictado(e.results[0][0].transcript);
     rec.onerror=e=>{if(e.error==='not-allowed')alert('No diste permiso para usar el micrófono.')};
     rec.onend=()=>{rec=null;$('mic').classList.remove('on')};
@@ -516,7 +526,7 @@ $('chat').onclick=e=>{
   if(e.target.className==='copy')copyText(code).then(()=>e.target.textContent='Copiado');
   if(e.target.className==='up')openGh(code,box.dataset.path)
 };
-$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim();store.set('rules',rules);token=$('token').value.trim();store.set('token',token);uname=$('uname').value.trim();store.set('uname',uname);render();$('dlg').close()};
+$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim();store.set('rules',rules);token=$('token').value.trim();store.set('token',token);uname=$('uname').value.trim();store.set('uname',uname);lang=$('lang').value;store.set('lang',lang);render();$('dlg').close()};
 $('close').onclick=()=>$('dlg').close();
 render();
 </script>
