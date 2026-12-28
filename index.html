@@ -447,7 +447,7 @@ async function reply(old){
         method:'POST',signal:ctrl.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. '+LANGS[lang]+' Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Si te preguntan qué modelo hay detrás, decí que es '+used+' de Google. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
+          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. '+LANGS[lang]+' Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Te llamás Celestial AI: presentate solo con ese nombre y no menciones otros modelos ni empresas por tu cuenta. Solo si te preguntan qué modelo o tecnología usás, decí la verdad: que funcionás con Gemini, de Google. Ante un saludo, respondé corto. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
           contents,
           generationConfig:{thinkingConfig:{thinkingLevel:level}}
         })
@@ -458,7 +458,7 @@ async function reply(old){
       const j=await res.json().catch(()=>({}));
       throw new Error([429,503].includes(res.status)?'Los modelos están saturados o sin cupo en Google. Probá de nuevo en un rato.':'Error '+res.status+': '+(j.error?.message||'sin detalle'))
     }
-    if(used!==first)bot.tag+=' · respondió '+used+' porque el principal no estaba disponible';
+    if(used!==first)bot.tag+=' · modelo de respaldo';
     const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){
       const{done,value}=await reader.read();if(done)break;
