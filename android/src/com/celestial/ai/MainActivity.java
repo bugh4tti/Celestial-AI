@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -12,6 +13,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private static final String HOST = "bugh4tti.github.io";
     private WebView web;
+    private ValueCallback<Uri[]> picker;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -21,7 +23,20 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (picker != null) picker.onReceiveValue(null);
+                picker = callback;
+                try {
+                    startActivityForResult(params.createIntent(), 1);
+                } catch (android.content.ActivityNotFoundException e) {
+                    picker = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -35,6 +50,13 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         setContentView(web);
         web.loadUrl("https://" + HOST + "/Celestial-AI/");
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != 1 || picker == null) return;
+        picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        picker = null;
     }
 
     @Override
