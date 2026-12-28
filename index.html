@@ -125,6 +125,13 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
 .opt em{font-style:normal;font-size:12px;background:var(--bg);color:var(--mut);border-radius:12px;padding:2px 8px;margin-left:8px}
 .opt i{font-style:normal;color:var(--c);font-size:20px}
 #sheet .opt:disabled{opacity:.5}
+#chatmenu{margin:64px 10px auto auto;width:min(80vw,300px);max-height:80dvh;padding:8px;border-color:var(--line);border-radius:18px}
+#chatmenu b{display:block;color:var(--mut);font-size:13px;font-weight:500;padding:6px 10px}
+#chatmenu button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;padding:11px 10px}
+#chatmenu [data-do=delete]{color:#ff8585}
+#sheet input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:10px}
+.found{outline:2px solid var(--c);outline-offset:4px;border-radius:14px}
+@media print{body{display:block;height:auto;overflow:visible;background:#fff;color:#000}aside,header,footer,.acts,.bar button,dialog{display:none!important}#chat{overflow:visible}.user,.code,code{background:#eee!important;color:#000}.bot h3{color:#000}}
 </style>
 </head>
 <body>
@@ -137,7 +144,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <div class="bottom"><button id="new">✎ Nuevo</button><button class="round" id="find" aria-label="Buscar">⌕</button><button class="round" id="cfg" aria-label="Ajustes">⚙</button></div>
 </aside>
 <main>
-  <header><button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 15h10"/></svg></button><b id="title">Celestial AI</b><button id="dl" aria-label="Descargar chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button id="nuevo" aria-label="Nuevo chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h4L20 8l-4-4L5 15zM12 20h8"/></svg></button></header>
+  <header><button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 15h10"/></svg></button><b id="title">Celestial AI</b><button id="dl" aria-label="Descargar chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button id="nuevo" aria-label="Nuevo chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h4L20 8l-4-4L5 15zM12 20h8"/></svg></button><button id="dots" aria-label="Opciones del chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></header>
   <section id="chat"><div class="wrap" id="msgs"></div></section>
   <footer>
     <div id="menuadd" hidden><button id="addimg">▣ Foto</button><button id="gh">⌥ Archivo de GitHub</button></div>
@@ -194,6 +201,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <p class="meta" id="ghmsg"></p>
   <div class="row"><button id="ghok"></button><button id="ghclose">Cerrar</button></div>
 </dialog>
+<dialog id="chatmenu"><b id="mtitle"></b><button data-do="pin"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg><span>Fijar</span></button><button data-do="share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg><span>Compartir</span></button><button data-do="rename"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h4L20 8l-4-4L5 15z"/></svg><span>Cambiar nombre</span></button><button data-do="outline"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg><span>Esquema de la conversación</span></button><button data-do="search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar en el chat</span></button><button data-do="print"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4M7 17H4v-7h16v7h-3M7 14h10v6H7z"/></svg><span>Imprimir</span></button><button data-do="project"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Agregar a un proyecto</span></button><button data-do="delete"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Eliminar</span></button></dialog>
 <dialog id="sheet"><div class="shead"><button id="sback" aria-label="Volver"></button><b id="stitle"></b></div><div id="sbody"></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -285,7 +293,7 @@ function speak(m){
 }
 function bubble(m){
   const d=document.createElement('div');
-  d.className='msg '+(m.role==='user'?'user':'bot');
+  d.className='msg '+(m.role==='user'?'user':'bot');d.dataset.i=cur.msgs.indexOf(m);
   if(m.role==='user'){d.textContent=m.text;if(m.img){const i=new Image();i.src=m.img;i.className='pic';i.alt='Foto adjunta';d.prepend(i)}}
   else d.innerHTML=md(m.text)+(m.tag?'<div class="meta">'+esc(m.tag)+'</div>':'');
   const bar=document.createElement('div');bar.className='acts';
@@ -322,7 +330,8 @@ function render(){
 }
 function drawList(){
   const list=$('list'),q=$('search').value.toLowerCase();list.innerHTML='';
-  for(const[label,group]of[['Fijados',chats.filter(c=>c.pin)],['Chats',chats.filter(c=>!c.pin)]]){
+  const projects=[...new Set(chats.map(c=>c.project).filter(Boolean))];
+  for(const[label,group]of[['Fijados',chats.filter(c=>c.pin)],...projects.map(p=>['📁 '+p,chats.filter(c=>!c.pin&&c.project===p)]),['Chats',chats.filter(c=>!c.pin&&!c.project)]]){
     const shown=group.filter(c=>c.title.toLowerCase().includes(q));if(!shown.length)continue;
     const h=document.createElement('h4');h.textContent=label;list.append(h);
     shown.forEach(c=>{
@@ -491,6 +500,56 @@ $('more').onclick=$('tabmore').onclick=$('cfg').onclick=settings;
 $('menu').onclick=()=>$('side').classList.toggle('open');
 const asMd=c=>'# '+c.title+'\n\n'+c.msgs.map(m=>'## '+(m.role==='user'?'Vos':'Celestial')+'\n\n'+m.text).join('\n\n');
 $('nuevo').onclick=goHome;
+function jump(i){
+  $('sheet').close();
+  const el=$('msgs').querySelector('[data-i="'+i+'"]');if(!el)return;
+  el.scrollIntoView({block:'center'});el.classList.add('found');setTimeout(()=>el.classList.remove('found'),1800)
+}
+function chatList(title,search){
+  const body=$('sbody'),group=document.createElement('div');group.className='group';body.innerHTML='';
+  $('stitle').textContent=title;$('sback').textContent='✕';$('sback').onclick=()=>$('sheet').close();
+  const fill=q=>{
+    group.innerHTML='';
+    cur.msgs.forEach((m,i)=>{
+      const at=m.text.toLowerCase().indexOf(q);
+      if(search?!q||at<0:m.role!=='user')return;
+      const from=search?Math.max(0,at-30):0;
+      group.append(option(m.text.slice(from,from+80),search?(m.role==='user'?'Vos':'Celestial'):'','',false,()=>jump(i)))
+    })
+  };
+  if(search){const q=document.createElement('input');q.type='search';q.placeholder='Escribí qué buscás';q.oninput=()=>fill(q.value.trim().toLowerCase());body.append(q)}
+  body.append(group);fill('');$('sheet').showModal()
+}
+const CHAT={
+  pin(){cur.pin=!cur.pin;save();drawList()},
+  share(){
+    const x=asMd(cur);
+    if(app&&app.share)app.share(x);
+    else if(navigator.share)navigator.share({title:cur.title,text:x}).catch(()=>{});
+    else copyText(x).then(()=>alert('Chat copiado. Pegalo donde quieras compartirlo.'))
+  },
+  rename(){const n=prompt('Nuevo nombre del chat',cur.title);if(n&&n.trim()){cur.title=n.trim().slice(0,60);save();render()}},
+  outline(){chatList('Esquema de la conversación',false)},
+  search(){chatList('Buscar en el chat',true)},
+  print(){
+    if(app&&app.print)app.print(cur.title);
+    else if(app)alert('Actualizá la app para imprimir.');
+    else window.print()
+  },
+  project(){const n=prompt('Nombre del proyecto (vacío para sacarlo)',cur.project||'');if(n!==null){cur.project=n.trim().slice(0,30);save();drawList()}},
+  delete(){if(!confirm('¿Borrar este chat?'))return;chats=chats.filter(x=>x!==cur);cur=null;save();render()}
+};
+$('dots').onclick=()=>{
+  if(!cur){alert('Abrí un chat para ver sus opciones.');return}
+  $('mtitle').textContent=cur.title;
+  $('chatmenu').querySelector('[data-do=pin] span').textContent=cur.pin?'Desfijar':'Fijar';
+  $('chatmenu').showModal()
+};
+$('chatmenu').onclick=e=>{
+  const b=e.target.closest('[data-do]');
+  if(b){$('chatmenu').close();if(!ctrl||b.dataset.do!=='delete')CHAT[b.dataset.do]()}
+  else if(e.target===$('chatmenu'))$('chatmenu').close()
+};
 $('dl').onclick=()=>cur?saveFile(cur.title,asMd(cur)):alert('Abrí un chat para descargarlo.');
 $('dlall').onclick=()=>chats.length?saveFile('Chats de Celestial',chats.map(asMd).join('\n\n---\n\n')):alert('Todavía no hay chats.');
 $('find').onclick=()=>$('search').focus();

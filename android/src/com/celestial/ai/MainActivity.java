@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -60,6 +62,22 @@ public class MainActivity extends Activity {
                 waiting.clear();
                 if (voice != null) voice.stop();
             });
+        }
+
+        @JavascriptInterface
+        public void share(final String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Compartir chat"));
+            });
+        }
+
+        @JavascriptInterface
+        public void print(final String title) {
+            runOnUiThread(() -> ((PrintManager) getSystemService(Context.PRINT_SERVICE))
+                    .print(title, web.createPrintDocumentAdapter(title), new PrintAttributes.Builder().build()));
         }
 
         @JavascriptInterface
