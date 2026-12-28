@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.celestial.ai">
   <uses-permission android:name="android.permission.INTERNET"/>
+  <queries>
+    <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+  </queries>
   <application android:label="Celestial AI" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
       <intent-filter>

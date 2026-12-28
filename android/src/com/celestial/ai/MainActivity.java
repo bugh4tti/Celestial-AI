@@ -4,6 +4,16 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Locale;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -14,6 +24,93 @@ public class MainActivity extends Activity {
     private static final String HOST = "bugh4tti.github.io";
     private WebView web;
     private ValueCallback<Uri[]> picker;
+    private TextToSpeech voice;
+    private boolean voiceReady;
+    private final ArrayList<String> waiting = new ArrayList<>();
+    private String pendingFile;
+
+    // Funciones que la pagina no puede hacer sola dentro de la app
+    public class Bridge {
+        @JavascriptInterface
+        public void copy(final String text) {
+            runOnUiThread(() -> ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
+                    .setPrimaryClip(ClipData.newPlainText("Celestial AI", text)));
+        }
+
+        @JavascriptInterface
+        public void save(final String name, final String text) {
+            runOnUiThread(() -> {
+                pendingFile = text;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("text/markdown");
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                open(i, 2);
+            });
+        }
+
+        @JavascriptInterface
+        public void speak(final String text) {
+            runOnUiThread(() -> say(text));
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                waiting.clear();
+                if (voice != null) voice.stop();
+            });
+        }
+
+        @JavascriptInterface
+        public void listen() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
+                open(i, 3);
+            });
+        }
+    }
+
+    private void open(Intent i, int code) {
+        try {
+            startActivityForResult(i, code);
+        } catch (android.content.ActivityNotFoundException e) {
+            toast("Tu celular no tiene una app para esto");
+        }
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    private void say(String text) {
+        if (voice != null && voiceReady) {
+            voice.speak(text, TextToSpeech.QUEUE_ADD, null, "celestial");
+            return;
+        }
+        waiting.add(text);
+        if (voice != null) return;
+        voice = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) {
+                toast("No hay voz disponible en tu celular");
+                waiting.clear();
+                voice = null;
+                return;
+            }
+            voiceReady = true;
+            voice.setLanguage(new Locale("es", "AR"));
+            for (String part : waiting) voice.speak(part, TextToSpeech.QUEUE_ADD, null, "celestial");
+            waiting.clear();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voice != null) voice.shutdown();
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -23,6 +120,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -54,6 +152,26 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == 2) {
+            if (result == RESULT_OK && data != null && pendingFile != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                    out.write(pendingFile.getBytes("UTF-8"));
+                    toast("Archivo guardado");
+                } catch (Exception e) {
+                    toast("No se pudo guardar el archivo");
+                }
+            }
+            pendingFile = null;
+            return;
+        }
+        if (request == 3) {
+            if (result != RESULT_OK || data == null) return;
+            ArrayList<String> heard = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (heard != null && !heard.isEmpty()) {
+                web.evaluateJavascript("window.onDictado(" + org.json.JSONObject.quote(heard.get(0)) + ")", null);
+            }
+            return;
+        }
         if (request != 1 || picker == null) return;
         picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
         picker = null;
