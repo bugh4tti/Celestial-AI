@@ -145,19 +145,26 @@ async function send(){
   const el=$('msgs').lastChild;el.innerHTML='<p class="meta">Pensando…</p>';
   ctrl=new AbortController();$('send').textContent='■';
   try{
-    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+sel.value+':streamGenerateContent?alt=sse',{
-      method:'POST',signal:ctrl.signal,
-      headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({
-        systemInstruction:{parts:[{text:'Sos Celestial AI, un asistente útil y claro. Respondé en el idioma del usuario. El nivel elegido se llama '+sel.text.split(' ·')[0]+'. Si te preguntan qué modelo hay detrás, decí que es '+sel.value+' de Google.'}]},
-        contents:history,
-        generationConfig:{thinkingConfig:{thinkingLevel:effort}}
-      })
-    });
+    const order=[sel,...[...$('model').options].filter(o=>o!==sel)];
+    let res,used;
+    for(used of order){
+      const name=used.text.split(' ·')[0];
+      res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+used.value+':streamGenerateContent?alt=sse',{
+        method:'POST',signal:ctrl.signal,
+        headers:{'Content-Type':'application/json','x-goog-api-key':key},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:'Sos Celestial AI, un asistente útil y claro. Respondé en el idioma del usuario. El nivel en uso se llama '+name+'. Si te preguntan qué modelo hay detrás, decí que es '+used.value+' de Google.'}]},
+          contents:history,
+          generationConfig:{thinkingConfig:{thinkingLevel:effort}}
+        })
+      });
+      if(res.status!==429&&res.status!==503)break;
+    }
     if(!res.ok){
       const j=await res.json().catch(()=>({}));
-      throw new Error(res.status===429?'Llegaste al límite gratuito de Google para este modelo. Probá otro modelo o esperá un rato.':'Error '+res.status+': '+(j.error?.message||'sin detalle'))
+      throw new Error(res.status===429||res.status===503?'Los tres modelos están saturados o sin cupo en Google. Probá de nuevo en un rato.':'Error '+res.status+': '+(j.error?.message||'sin detalle'))
     }
+    if(used!==sel)bot.tag=used.text.split(' ·')[0]+' · '+$('effort').selectedOptions[0].text.toLowerCase()+' · '+sel.text.split(' ·')[0]+' no disponible';
     const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
     for(;;){
       const{done,value}=await reader.read();if(done)break;
