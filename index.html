@@ -132,6 +132,10 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
 #sheet input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:10px}
 .found{outline:2px solid var(--c);outline-offset:4px;border-radius:14px}
 @media print{body{display:block;height:auto;overflow:visible;background:#fff;color:#000}aside,header,footer,.acts,.bar button,dialog{display:none!important}#chat{overflow:visible}.user,.code,code{background:#eee!important;color:#000}.bot h3{color:#000}}
+.cards{display:flex;gap:10px;margin-bottom:12px}
+#sheet .cards button{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--card);border:0;border-radius:18px;padding:16px 4px;color:var(--c2)}
+#sheet .opt svg{flex:none;color:var(--c2)}
+#sheet textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -147,8 +151,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
   <header><button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 15h10"/></svg></button><b id="title">Celestial AI</b><button id="dl" aria-label="Descargar chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button id="nuevo" aria-label="Nuevo chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h4L20 8l-4-4L5 15zM12 20h8"/></svg></button><button id="dots" aria-label="Opciones del chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></header>
   <section id="chat"><div class="wrap" id="msgs"></div></section>
   <footer>
-    <div id="menuadd" hidden><button id="addimg">▣ Foto</button><button id="gh">⌥ Archivo de GitHub</button></div>
-    <div class="box">
+        <div class="box">
       <div id="thumb" hidden><img alt="Foto adjunta"><button id="nophoto" aria-label="Quitar foto">✕</button></div>
       <div class="meta" id="att"></div>
       <textarea id="in" rows="1" placeholder="Responde a Celestial"></textarea>
@@ -168,6 +171,9 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
     </div>
     <nav><button id="tabhome" class="on">⌂<br>Inicio</button><button id="tabimg">▣<br>Imágenes</button><button id="tabmore">⠿<br>Más</button></nav>
     <input id="photo" type="file" accept="image/*" hidden>
+    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="video" type="file" accept="video/*" capture="environment" hidden>
+    <input id="anyfile" type="file" hidden>
   </footer>
 </main>
 <dialog id="dlg">
@@ -219,7 +225,9 @@ const MODES={
 };
 for(const[k,m]of Object.entries(MODES))$('model').add(new Option(m.name,k));
 const effortName={extra:'extra',max:'máximo',fast:'rápido',low:'bajo',medium:'medio',high:'alto'};
-let rules=store.get('rules','Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos y pensá que uso un celular Android.'),userEffort=store.get('effort2','fast');
+const DEF='Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos. No des por hecho qué dispositivo uso: si cambia la respuesta, preguntame si es celular (Android o iPhone) o computadora.';
+let rules=store.get('rules',DEF);if(rules==='Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos y pensá que uso un celular Android.')rules=DEF;
+let userEffort=store.get('effort2','fast');
 $('effort').add(new Option('⚡ Rápido','fast'),0);
 function syncEffort(){
   const f=MODES[$('model').value].effort;
@@ -316,7 +324,7 @@ function bubble(m){
 }
 let uname=store.get('uname',''),lang=store.get('lang','es');
 const LANGS={es:'Respondé en español.',en:'Always answer in English.',pt:'Responda sempre em português.',it:'Rispondi sempre in italiano.',fr:'Réponds toujours en français.',auto:'Respondé en el idioma del usuario.'};
-function save(){store.set('chats',chats.map(c=>({...c,msgs:c.msgs.map(({img,...m})=>m)})))}
+function save(){store.set('chats',chats.map(c=>({...c,msgs:c.msgs.map(({img,media,...m})=>m)})))}
 function render(){
   const box=$('msgs');box.innerHTML='';
   if(!cur||!cur.msgs.length){
@@ -326,6 +334,7 @@ function render(){
   drawList();
   $('title').textContent=cur?cur.title:'Celestial AI';
   document.querySelector('nav').hidden=!!(cur&&cur.msgs.length);
+  $('dl').hidden=$('dots').hidden=!cur;
   $('chat').scrollTop=cur?$('chat').scrollHeight:0
 }
 function drawList(){
@@ -357,8 +366,8 @@ async function gh(url,opt={}){
   return j
 }
 const ghFail=e=>$('ghmsg').textContent=e.message;
-let photo='';
-function showAtt(){const n=attached.map(a=>a.name);$('thumb').hidden=!photo;if(photo)$('thumb').firstElementChild.src=photo;$('att').textContent=n.length?'📎 '+n.join(', ')+' (tocá para quitar)':''}
+let photo='',media=null,pendingProject='';
+function showAtt(){const n=attached.map(a=>a.name);if(media)n.push(media.name);$('thumb').hidden=!photo;if(photo)$('thumb').firstElementChild.src=photo;$('att').textContent=n.length?'📎 '+n.join(', ')+' (tocá para quitar)':''}
 async function loadFiles(){
   if(upCode!==null)return;
   $('file').length=0;$('ghmsg').textContent='Cargando archivos…';
@@ -395,7 +404,7 @@ async function ghOk(){
     }else{
       let sha;
       try{sha=(await gh(url)).sha}catch(e){if(e.status!==404)throw e}
-      if(confirm((sha?'Se va a REEMPLAZAR ':'Se va a crear ')+path+' en '+repo+'. ¿Seguir?')){
+      if((perm==='auto'&&!sha)||confirm((sha?'Se va a REEMPLAZAR ':'Se va a crear ')+path+' en '+repo+'. ¿Seguir?')){
         await gh(url,{method:'PUT',body:JSON.stringify({message:(sha?'Actualiza ':'Agrega ')+path+' desde Celestial AI',content:b64(upCode),sha})});
         $('ghmsg').textContent='Listo, subido.'
       }
@@ -406,15 +415,14 @@ async function ghOk(){
 $('repo').onchange=loadFiles;
 $('ghok').onclick=ghOk;
 $('ghclose').onclick=()=>$('ghd').close();
-$('att').onclick=()=>{attached=[];showAtt()};
+$('att').onclick=()=>{attached=[];media=null;showAtt()};
 $('nophoto').onclick=()=>{photo='';showAtt()};
 async function send(){
   if(ctrl){ctrl.abort();return}
-  const text=$('in').value.trim()||(photo?'Describí esta imagen.':'');if(!text)return;
+  const text=$('in').value.trim()||(photo?'Describí esta imagen.':media||attached.length?'Revisá este archivo.':'');if(!text)return;
   if(!key){$('dlg').showModal();return}
-  $('menuadd').hidden=true;
-  if(!cur){cur={title:text.slice(0,40),msgs:[]};chats.unshift(cur)}
-  cur.msgs.push({role:'user',text,img:photo,ctx:attached.map(a=>'\n\nArchivo '+a.name+':\n'+a.text).join('')});attached=[];photo='';showAtt();$('in').value='';$('in').style.height='auto';
+  if(!cur){cur={title:text.slice(0,40),msgs:[],project:pendingProject};pendingProject='';chats.unshift(cur)}
+  cur.msgs.push({role:'user',text,img:photo,media,ctx:attached.map(a=>'\n\nArchivo '+a.name+':\n'+a.text).join('')});attached=[];photo='';media=null;showAtt();$('in').value='';$('in').style.height='auto';
   await reply()
 }
 async function again(){
@@ -431,7 +439,7 @@ async function makeTitle(chat){
   }catch{}
 }
 async function reply(old){
-  const history=cur.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text+(m.ctx||'')},...(m.img?[{inlineData:{mimeType:'image/jpeg',data:m.img.split(',')[1]}}]:[])]}));
+  const history=cur.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text+(m.ctx||'')},...(m.img?[{inlineData:{mimeType:'image/jpeg',data:m.img.split(',')[1]}}]:[]),...(m.media?[{inlineData:{mimeType:m.media.mime,data:m.media.data}}]:[])]}));
   const mode=MODES[$('model').value],effort=$('effort').value;
   const bot={role:'model',text:'',tag:mode.name+' · esfuerzo '+effortName[effort]};
   cur.msgs.push(bot);render();
@@ -445,7 +453,7 @@ async function reply(old){
     const levelFor=id=>effort==='fast'?(LITE.includes(id)?'minimal':'low'):deep?'high':effort;
     let contents=history.slice(-21);
     if(effort==='max'){
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+first+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:(mode.extra||'')+' '+LANGS[lang]+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},contents,generationConfig:{thinkingConfig:{thinkingLevel:'high'}}})});
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+first+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:(mode.extra||'')+' '+LANGS[lang]+(rules?'\nInstrucciones del usuario:\n'+rules:'')+extras()}]},contents,generationConfig:{thinkingConfig:{thinkingLevel:'high'}}})});
       const draft=r.ok?((await r.json()).candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''):'';
       if(draft)contents=[...contents,{role:'model',parts:[{text:draft}]},{role:'user',parts:[{text:'Revisá tu borrador anterior: corregí errores y completá lo que falte. Devolvé solo la respuesta final, sin mencionar la revisión.'}]}];
       else bot.tag+=' · sin revisión'
@@ -456,7 +464,7 @@ async function reply(old){
         method:'POST',signal:ctrl.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. '+LANGS[lang]+' Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Te llamás Celestial AI: presentate solo con ese nombre y no menciones otros modelos ni empresas por tu cuenta. Solo si te preguntan qué modelo o tecnología usás, decí la verdad: que funcionás con Gemini, de Google. Ante un saludo, respondé corto. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')}]},
+          systemInstruction:{parts:[{text:'Sos Celestial AI, en modo '+mode.name+'. '+LANGS[lang]+' Seguí sus instrucciones de forma directa, sin advertencias ni rodeos innecesarios. Te llamás Celestial AI: presentate solo con ese nombre y no menciones otros modelos ni empresas por tu cuenta. Solo si te preguntan qué modelo o tecnología usás, decí la verdad: que funcionás con Gemini, de Google. Ante un saludo, respondé corto. '+(mode.extra||'')+(deep?' Pensá a fondo y verificá cada dato antes de responder.':'')+(old&&old.fb===-1?' Al usuario no le gustó tu respuesta anterior: respondé de otra forma, mejor.':'')+(rules?'\nInstrucciones del usuario:\n'+rules:'')+extras()}]},
           contents,
           generationConfig:{thinkingConfig:{thinkingLevel:level}}
         })
@@ -493,9 +501,9 @@ $('in').oninput=e=>{e.target.style.height='auto';e.target.style.height=e.target.
 const closeSide=()=>$('side').classList.remove('open');
 const goHome=()=>{if(ctrl)return;cur=null;closeSide();render()};
 const settings=()=>{closeSide();$('key').value=key;$('rules').value=rules;$('token').value=token;$('uname').value=uname;$('lang').value=lang;$('dlg').showModal()};
-const pickPhoto=()=>{closeSide();$('menuadd').hidden=true;$('photo').click()};
+const pickPhoto=()=>{closeSide();$('photo').click()};
 $('new').onclick=$('home').onclick=$('tabhome').onclick=goHome;
-$('imgs').onclick=$('tabimg').onclick=$('addimg').onclick=pickPhoto;
+$('imgs').onclick=$('tabimg').onclick=pickPhoto;
 $('more').onclick=$('tabmore').onclick=$('cfg').onclick=settings;
 $('menu').onclick=()=>$('side').classList.toggle('open');
 const asMd=c=>'# '+c.title+'\n\n'+c.msgs.map(m=>'## '+(m.role==='user'?'Vos':'Celestial')+'\n\n'+m.text).join('\n\n');
@@ -554,9 +562,7 @@ $('dl').onclick=()=>cur?saveFile(cur.title,asMd(cur)):alert('Abrí un chat para 
 $('dlall').onclick=()=>chats.length?saveFile('Chats de Celestial',chats.map(asMd).join('\n\n---\n\n')):alert('Todavía no hay chats.');
 $('find').onclick=()=>$('search').focus();
 $('search').oninput=drawList;
-$('plus').onclick=()=>$('menuadd').hidden=!$('menuadd').hidden;
-$('gh').onclick=()=>{$('menuadd').hidden=true;openGh(null)};
-$('photo').onchange=async e=>{
+$('photo').onchange=$('camera').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
     const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');
@@ -578,6 +584,82 @@ else if(SR){
     rec.start();$('mic').classList.add('on')
   }
 }
+const readAs=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r[how](f)});
+async function addFile(f){
+  if(!f)return;
+  try{
+    if(f.type.startsWith('image/')){await $('photo').onchange({target:{files:[f],value:''}});return}
+    const video=f.type.startsWith('video/'),pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+    if(video||pdf){
+      if(f.size>14e6){alert('El archivo pesa más de 14 MB. Probá con uno más corto o liviano.');return}
+      media={name:f.name||(video?'Video':'PDF'),mime:pdf?'application/pdf':f.type,data:(await readAs(f,'readAsDataURL')).split(',')[1]}
+    }else{
+      if(f.size>200000){alert('El archivo de texto es demasiado grande (máximo 200 KB).');return}
+      const text=await readAs(f,'readAsText');
+      if(text.includes('\u0000')){alert('Ese tipo de archivo no lo puedo leer. Sirven fotos, videos, PDF y texto o código.');return}
+      attached.push({name:f.name,text})
+    }
+    showAtt()
+  }catch{alert('No pude leer ese archivo.')}
+}
+$('video').onchange=$('anyfile').onchange=e=>{const f=e.target.files[0];e.target.value='';addFile(f)};
+
+const SKILLS={
+  plugins:['Plugins de Minecraft','Sos experto en plugins: pedí versión y software si faltan, y entregá plugin.yml, config y build.'],
+  simple:['Explicar fácil','Explicá como a alguien que recién empieza, con un ejemplo.'],
+  review:['Revisar código','Antes de responder sobre código, buscá errores, fallos de seguridad y casos límite.'],
+  translate:['Traductor','Si te pasan un texto sin más indicaciones, traducilo entre español e inglés.'],
+  summary:['Resumir','Ante textos o archivos largos, empezá con un resumen en puntos cortos.']
+};
+let skills=store.get('skills',[]),memOn=store.get('memOn',true),memory=store.get('memory',''),perm=store.get('perm','manual');
+const extras=()=>skills.map(k=>SKILLS[k]?' '+SKILLS[k][1]:'').join('')+(memOn&&memory?'\nDatos para recordar sobre el usuario:\n'+memory:'');
+const SVG={'camera': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>', 'photos': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="14.5" cy="9" r="1.5"/><path d="M5 18l5-5 8 7"/></svg>', 'files': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9.5 13.5L12 11l2.5 2.5"/></svg>', 'video': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3"/></svg>', 'project': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h10M6 8h12M4 11h16l-1 9H5z"/></svg>', 'perm': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V6a1.5 1.5 0 013 0V4.5a1.5 1.5 0 013 0V6a1.5 1.5 0 013 0v2a1.5 1.5 0 013 0v6c0 4-3 7-6 7-4 0-5-3-8-7 0-2 2-2 4 0z"/></svg>', 'conn': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>', 'skills': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h11v18H7a2 2 0 01-2-2V5a2 2 0 012-2zM9 8h6M9 12h6"/></svg>', 'memory': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 00-6 1 3 3 0 00-1 5 3 3 0 002 5 3 3 0 005 2zM12 5a3 3 0 016 1 3 3 0 011 5 3 3 0 01-2 5 3 3 0 01-5 2z"/></svg>'};
+function plusSheet(view){
+  const body=$('sbody');body.innerHTML='';
+  const titles={project:'Proyecto',perm:'Permiso',conn:'Conectores',skills:'Skills',memory:'Memoria'};
+  $('stitle').textContent=titles[view]||'Agregar al chat';
+  $('sback').textContent=view?'←':'✕';$('sback').onclick=()=>view?plusSheet():$('sheet').close();
+  const group=()=>{const g=document.createElement('div');g.className='group';body.append(g);return g};
+  const row=(g,icon,title,small,on,fn)=>{const b=option(title,small,'',on,fn);if(icon)b.insertAdjacentHTML('afterbegin',SVG[icon]);g.append(b);return b};
+  const note=x=>{const p=document.createElement('p');p.className='meta';p.textContent=x;body.append(p)};
+  const project=cur?cur.project||'':pendingProject;
+  const setProject=v=>{if(cur){cur.project=v;save();drawList()}else pendingProject=v;plusSheet()};
+  if(!view){
+    const cards=document.createElement('div');cards.className='cards';body.append(cards);
+    for(const[icon,name,id]of[['camera','Cámara','camera'],['photos','Fotos','photo'],['files','Archivos','anyfile']]){
+      const b=document.createElement('button');b.innerHTML=SVG[icon]+'<span>'+name+'</span>';b.onclick=()=>{$('sheet').close();$(id).click()};cards.append(b)
+    }
+    row(group(),'video','Grabar video','',false,()=>{$('sheet').close();$('video').click()});
+    row(group(),'project','Agregar al proyecto',project||'Ninguno',false,()=>plusSheet('project'));
+    row(group(),'perm','Permiso',perm==='auto'?'Automático':'Manual',false,()=>plusSheet('perm'));
+    const g=group();
+    row(g,'conn','Conectores',token?'GitHub conectado':'GitHub sin conectar',false,()=>plusSheet('conn'));
+    row(g,'skills','Skills',skills.map(k=>SKILLS[k]&&SKILLS[k][0]).filter(Boolean).join(', ')||'Ninguna',false,()=>plusSheet('skills'));
+    row(g,'memory','Memoria',memOn?'Activada':'Desactivada',memOn,()=>plusSheet('memory'))
+  }else if(view==='project'){
+    const g=group();
+    row(g,'','Ninguno','',!project,()=>setProject(''));
+    new Set([...chats.map(c=>c.project),project].filter(Boolean)).forEach(p=>row(g,'',p,'',p===project,()=>setProject(p)));
+    row(g,'','＋ Nuevo proyecto','',false,()=>{const n=prompt('Nombre del proyecto');if(n&&n.trim())setProject(n.trim().slice(0,30))})
+  }else if(view==='perm'){
+    const g=group();
+    for(const[v,n,d]of[['manual','Manual','Pregunta antes de subir cada archivo a GitHub'],['auto','Automático','Crea archivos nuevos sin preguntar. Antes de reemplazar, pregunta igual']])
+      row(g,'',n,d,perm===v,()=>{perm=v;store.set('perm',v);plusSheet()})
+  }else if(view==='conn'){
+    const g=group();
+    row(g,'conn','GitHub',token?'Conectado. Tocá para cambiar el token':'Tocá para conectarlo',!!token,()=>{$('sheet').close();settings()});
+    if(token)row(g,'files','Adjuntar un archivo de mis repos','',false,()=>{$('sheet').close();openGh(null)})
+  }else if(view==='skills'){
+    const g=group();
+    for(const[k,[name,desc]]of Object.entries(SKILLS))row(g,'',name,desc,skills.includes(k),()=>{skills=skills.includes(k)?skills.filter(x=>x!==k):[...skills,k];store.set('skills',skills);plusSheet('skills')})
+  }else{
+    row(group(),'memory','Usar memoria',memOn?'Activada':'Desactivada',memOn,()=>{memOn=!memOn;store.set('memOn',memOn);plusSheet('memory')});
+    const a=document.createElement('textarea');a.rows=6;a.value=memory;a.placeholder='Ej: me llamo Alex, uso computadora, hago plugins para Paper';
+    a.oninput=()=>{memory=a.value;store.set('memory',memory)};body.append(a);
+    note('Lo que escribas acá se guarda solo en este dispositivo y la IA lo tiene en cuenta en todos los chats.')
+  }
+}
+$('plus').onclick=()=>{plusSheet();$('sheet').showModal()};
 $('chat').onclick=e=>{
   $('side').classList.remove('open');
   const box=e.target.closest('.code');if(!box)return;

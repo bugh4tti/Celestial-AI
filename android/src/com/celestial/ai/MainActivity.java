@@ -3,6 +3,9 @@ package com.celestial.ai;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.ContentValues;
+import android.provider.MediaStore;
+import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
@@ -30,6 +33,7 @@ public class MainActivity extends Activity {
     private boolean voiceReady;
     private final ArrayList<String> waiting = new ArrayList<>();
     private String pendingFile;
+    private Uri shot;
 
     // Funciones que la pagina no puede hacer sola dentro de la app
     public class Bridge {
@@ -144,8 +148,26 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = callback;
+                shot = null;
+                Intent intent = params.createIntent();
+                if (params.isCaptureEnabled()) {
+                    String[] types = params.getAcceptTypes();
+                    if (types.length > 0 && types[0].startsWith("video")) {
+                        intent = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
+                        intent.putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0);
+                        intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT, 30);
+                    } else if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.Images.Media.DISPLAY_NAME, "celestial-" + System.currentTimeMillis() + ".jpg");
+                        values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        shot = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                        intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        intent.putExtra(MediaStore.EXTRA_OUTPUT, shot);
+                        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    }
+                }
                 try {
-                    startActivityForResult(params.createIntent(), 1);
+                    startActivityForResult(intent, 1);
                 } catch (android.content.ActivityNotFoundException e) {
                     picker = null;
                     return false;
@@ -191,7 +213,17 @@ public class MainActivity extends Activity {
             return;
         }
         if (request != 1 || picker == null) return;
-        picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        if (shot != null) {
+            if (result == RESULT_OK) {
+                picker.onReceiveValue(new Uri[] {shot});
+            } else {
+                getContentResolver().delete(shot, null, null);
+                picker.onReceiveValue(null);
+            }
+            shot = null;
+        } else {
+            picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        }
         picker = null;
     }
 
