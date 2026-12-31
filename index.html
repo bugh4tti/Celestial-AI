@@ -36,8 +36,16 @@ header img{width:30px;height:30px;border-radius:50%}
 #hello h1{font-size:25px;font-weight:600;margin-top:14px}
 #hello p{color:var(--mut);font-size:18px}
 .msg{margin-bottom:22px;overflow-wrap:anywhere}
-.user{background:var(--card);border-radius:16px;padding:10px 14px;margin-left:auto;width:fit-content;max-width:88%;white-space:pre-wrap}
-.bot h3{color:var(--c2);margin:12px 0 4px}
+.user{background:var(--card);border-radius:16px;padding:10px 14px;margin-left:auto;width:fit-content;max-width:88%}
+.msg h2{font-size:27px;line-height:1.3;margin:14px 0 8px}
+.msg h3{font-size:21px;line-height:1.35;margin:12px 0 6px}
+.msg h4{font-size:17.5px;margin:10px 0 4px}
+.msg h2,.msg h3,.msg h4{color:var(--c2);font-weight:700}
+.msg h2:first-child,.msg h3:first-child,.msg h4:first-child{margin-top:0}
+.msg blockquote{border-left:3px solid var(--c);padding-left:12px;color:var(--mut);margin:4px 0}
+.msg blockquote+blockquote{margin-top:-4px;padding-top:4px}
+.user p{margin:0}
+.user li{margin-left:20px}
 .bot li{margin-left:20px}
 .bot p{margin-bottom:8px}
 .bot code{background:var(--card);border-radius:5px;padding:1px 5px;font-size:14px}
@@ -131,7 +139,7 @@ header button{width:40px;height:40px;display:grid;place-items:center;flex:none;b
 #chatmenu [data-do=delete]{color:#ff8585}
 #sheet input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:10px}
 .found{outline:2px solid var(--c);outline-offset:4px;border-radius:14px}
-@media print{body{display:block;height:auto;overflow:visible;background:#fff;color:#000}aside,header,footer,.acts,.bar button,dialog{display:none!important}#chat{overflow:visible}.user,.code,code{background:#eee!important;color:#000}.bot h3{color:#000}}
+@media print{body{display:block;height:auto;overflow:visible;background:#fff;color:#000}aside,header,footer,.acts,.bar button,dialog{display:none!important}#chat{overflow:visible}.user,.code,code{background:#eee!important;color:#000}.msg h2,.msg h3,.msg h4,.msg blockquote{color:#000}}
 .cards{display:flex;gap:10px;margin-bottom:12px}
 #sheet .cards button{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--card);border:0;border-radius:18px;padding:16px 4px;color:var(--c2)}
 #sheet .opt svg{flex:none;color:var(--c2)}
@@ -272,7 +280,9 @@ function md(t){
     if(i%2){const code=part.replace(/^[^\n]*\n/,''),path=part.split('\n')[0].trim().split(/\s+/)[1]||'';return '<div class="code" data-path="'+esc(path)+'"><div class="bar"><span class="meta">'+esc(path)+'</span><button class="up">Subir a GitHub</button><button class="copy">Copiar</button></div><pre><code>'+esc(code)+'</code></pre></div>'}
     return esc(part).split('\n').map(l=>{
       l=l.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
-      if(/^#{1,6} /.test(l))return '<h3>'+l.replace(/^#+ /,'')+'</h3>';
+      const h=l.match(/^(#{1,6}) +(.*)/);
+      if(h){const n=Math.min(h[1].length,3)+1;return '<h'+n+'>'+h[2]+'</h'+n+'>'}
+      if(/^&gt;/.test(l))return '<blockquote>'+(l.replace(/^&gt; ?/,'')||'<br>')+'</blockquote>';
       if(/^\s*[-*] /.test(l))return '<li>'+l.replace(/^\s*[-*] /,'')+'</li>';
       return l.trim()?'<p>'+l+'</p>':''
     }).join('')
@@ -302,7 +312,7 @@ function speak(m){
 function bubble(m){
   const d=document.createElement('div');
   d.className='msg '+(m.role==='user'?'user':'bot');d.dataset.i=cur.msgs.indexOf(m);
-  if(m.role==='user'){d.textContent=m.text;if(m.img){const i=new Image();i.src=m.img;i.className='pic';i.alt='Foto adjunta';d.prepend(i)}}
+  if(m.role==='user'){d.innerHTML=md(m.text);if(m.img){const i=new Image();i.src=m.img;i.className='pic';i.alt='Foto adjunta';d.prepend(i)}}
   else d.innerHTML=md(m.text)+(m.tag?'<div class="meta">'+esc(m.tag)+'</div>':'');
   const bar=document.createElement('div');bar.className='acts';
   const last=cur&&cur.msgs[cur.msgs.length-1]===m;
@@ -585,18 +595,91 @@ else if(SR){
   }
 }
 const readAs=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r[how](f)});
+// Lee archivos ZIP (.jar, .zip) en el propio dispositivo
+async function unzip(buf){
+  const d=new DataView(buf);let e=buf.byteLength-22;
+  while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('zip');
+  const list=[];let p=d.getUint32(e+16,true);
+  for(let i=d.getUint16(e+10,true);i>0&&d.getUint32(p,true)===0x02014b50;i--){
+    const method=d.getUint16(p+10,true),size=d.getUint32(p+20,true),full=d.getUint32(p+24,true),n=d.getUint16(p+28,true),local=d.getUint32(p+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,n));
+    p+=46+n+d.getUint16(p+30,true)+d.getUint16(p+32,true);
+    if(name.endsWith('/'))continue;
+    list.push({name,full,read:async()=>{
+      const start=local+30+d.getUint16(local+26,true)+d.getUint16(local+28,true),raw=new Uint8Array(buf,start,size);
+      if(method===0)return raw;
+      return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
+    }})
+  }
+  return list
+}
+// Saca de un .class compilado su nombre, herencia, campos, métodos y textos
+function classInfo(b){
+  const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  if(d.getUint32(0)!==0xCAFEBABE)return'';
+  const pool=[],strings=[];let p=10;
+  for(let i=1,n=d.getUint16(8);i<n;i++){
+    const tag=b[p++];
+    if(tag===1){const len=d.getUint16(p);pool[i]=new TextDecoder().decode(b.subarray(p+2,p+2+len));p+=2+len}
+    else if(tag===7){pool[i]={at:d.getUint16(p)};p+=2}
+    else if(tag===8){strings.push(d.getUint16(p));p+=2}
+    else if(tag===5||tag===6){p+=8;i++}
+    else if(tag===15)p+=3;
+    else if(tag===16||tag===19||tag===20)p+=2;
+    else p+=4
+  }
+  const cls=i=>pool[i]?String(pool[pool[i].at]).replace(/\//g,'.'):'';
+  let out='clase '+cls(d.getUint16(p+2))+' extends '+cls(d.getUint16(p+4));
+  const ni=d.getUint16(p+6);p+=8;
+  if(ni){const x=[];for(let i=0;i<ni;i++,p+=2)x.push(cls(d.getUint16(p)));out+=' implements '+x.join(', ')}
+  for(const label of['campos','métodos']){
+    const names=[];let n=d.getUint16(p);p+=2;
+    while(n--){
+      names.push(pool[d.getUint16(p+2)]);let a=d.getUint16(p+6);p+=8;
+      while(a--)p+=6+d.getUint32(p+2)
+    }
+    if(names.length)out+='\n  '+label+': '+names.join(', ')
+  }
+  const texts=strings.map(i=>pool[i]).filter(x=>x&&x.trim());
+  if(texts.length)out+='\n  textos: '+JSON.stringify(texts).slice(0,1500);
+  return out
+}
+async function readZip(f){
+  const files=await unzip(await f.arrayBuffer());
+  const isText=n=>/\.(ya?ml|json5?|txt|java|kts?|properties|toml|xml|md|mcmeta|mf|cfg|conf|lang|sk|js|ts|py|sql|gradle|html|css|csv|log|accesswidener)$/i.test(n);
+  const rank=n=>/(^|\/)(plugin\.yml|paper-plugin\.yml|bungee\.yml|velocity-plugin\.json|fabric\.mod\.json|mods\.toml|manifest\.mf)$/i.test(n)?0:isText(n)?1:2;
+  const LIMIT=150000;
+  let out='Contenido de '+f.name+' ('+files.length+' archivos). Los .class están compilados: solo se muestra su estructura, no el código fuente.\n'+files.map(x=>x.name).join('\n').slice(0,20000),cut=false;
+  for(const x of[...files].sort((a,b)=>rank(a.name)-rank(b.name))){
+    const cls=x.name.endsWith('.class');
+    if(!cls&&!isText(x.name))continue;
+    if(out.length>LIMIT||x.full>500000){cut=true;continue}
+    try{
+      const b=await x.read(),part=cls?classInfo(b):new TextDecoder().decode(b).slice(0,20000);
+      if(part)out+='\n\n=== '+x.name+' ===\n'+part
+    }catch{cut=true}
+  }
+  if(cut||out.length>LIMIT)out=out.slice(0,LIMIT)+'\n\n[El archivo es grande: el contenido está incompleto.]';
+  return out
+}
 async function addFile(f){
   if(!f)return;
   try{
     if(f.type.startsWith('image/')){await $('photo').onchange({target:{files:[f],value:''}});return}
     const video=f.type.startsWith('video/'),pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+    const head=new Uint8Array(await f.slice(0,4).arrayBuffer());
+    if(head[0]===0x50&&head[1]===0x4B&&head[2]===3&&head[3]===4){
+      if(f.size>40e6){alert('El archivo pesa más de 40 MB.');return}
+      attached.push({name:f.name,text:await readZip(f)});showAtt();return
+    }
     if(video||pdf){
       if(f.size>14e6){alert('El archivo pesa más de 14 MB. Prueba con uno más corto o liviano.');return}
       media={name:f.name||(video?'Video':'PDF'),mime:pdf?'application/pdf':f.type,data:(await readAs(f,'readAsDataURL')).split(',')[1]}
     }else{
       if(f.size>200000){alert('El archivo de texto es demasiado grande (máximo 200 KB).');return}
       const text=await readAs(f,'readAsText');
-      if(text.includes('\u0000')){alert('Ese tipo de archivo no lo puedo leer. Sirven fotos, videos, PDF y texto o código.');return}
+      if(text.includes('\u0000')){alert('Ese tipo de archivo no lo puedo leer. Sirven fotos, videos, PDF, JAR, ZIP y texto o código.');return}
       attached.push({name:f.name,text})
     }
     showAtt()
