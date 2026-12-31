@@ -234,7 +234,7 @@ const MODES={
 for(const[k,m]of Object.entries(MODES))$('model').add(new Option(m.name,k));
 const effortName={extra:'extra',max:'máximo',fast:'rápido',low:'bajo',medium:'medio',high:'alto'};
 const DEF='Explica todo claro y fácil de entender. Responde directo y sin vueltas. Sigue al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numéralos. No des por hecho qué dispositivo uso: si cambia la respuesta, pregúntame si es celular (Android o iPhone) o computadora.';
-let rules=store.get('rules',DEF);if(['Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos y pensá que uso un celular Android.','Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos. No des por hecho qué dispositivo uso: si cambia la respuesta, preguntame si es celular (Android o iPhone) o computadora.'].includes(rules))rules=DEF;
+let rules=store.get('rules',DEF)||DEF;if(['Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos y pensá que uso un celular Android.','Explicá todo claro y fácil de entender. Respondé directo y sin vueltas. Seguí al pie de la letra lo que te pido. Si es código, dalo completo, con la ruta de cada archivo y sin funciones inventadas. Si hay pasos, numeralos. No des por hecho qué dispositivo uso: si cambia la respuesta, preguntame si es celular (Android o iPhone) o computadora.'].includes(rules))rules=DEF;
 let userEffort=store.get('effort2','fast');
 $('effort').add(new Option('⚡ Rápido','fast'),0);
 function syncEffort(){
@@ -751,7 +751,7 @@ $('chat').onclick=e=>{
   if(e.target.className==='copy')copyText(code).then(()=>e.target.textContent='Copiado');
   if(e.target.className==='up')openGh(code,box.dataset.path)
 };
-$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim();store.set('rules',rules);token=$('token').value.trim();store.set('token',token);uname=$('uname').value.trim();store.set('uname',uname);lang=$('lang').value;store.set('lang',lang);render();$('dlg').close()};
+$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);rules=$('rules').value.trim()||DEF;store.set('rules',rules);token=$('token').value.trim();store.set('token',token);uname=$('uname').value.trim();store.set('uname',uname);lang=$('lang').value;store.set('lang',lang);render();$('dlg').close()};
 $('close').onclick=()=>$('dlg').close();
 render();
 </script>
