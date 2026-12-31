@@ -291,7 +291,17 @@ function md(t){
 const ICONS={"copy": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a1 1 0 011-1h9\"/></svg>", "down": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/></svg>", "play": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 5l11 7-11 7z\"/></svg>", "like": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 11v9H4v-9zM7 11l4-7c2 0 3 1 2 4l-.5 2H19a2 2 0 012 2l-2 6a2 2 0 01-2 2H7\"/></svg>", "dislike": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 13V4h3v9zM17 13l-4 7c-2 0-3-1-2-4l.5-2H5a2 2 0 01-2-2l2-6a2 2 0 012-2h10\"/></svg>", "again": "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5\"/></svg>"};
 const NAMES={copy:'Copiar',down:'Descargar',play:'Escuchar',like:'Me gusta',dislike:'No me gusta',again:'Otra respuesta'};
 const app=window.Android;
-function copyText(x){if(app&&app.copy){app.copy(x);return Promise.resolve()}return navigator.clipboard.writeText(x)}
+function oldCopy(x){
+  const t=document.createElement('textarea');t.value=x;t.readOnly=true;t.style.cssText='position:fixed;top:0;opacity:0';
+  document.body.append(t);t.select();t.setSelectionRange(0,x.length);
+  const ok=document.execCommand('copy');t.remove();
+  return ok?Promise.resolve():Promise.reject(new Error('copy'))
+}
+function copyText(x){
+  try{if(app&&app.copy){app.copy(x);return Promise.resolve()}}catch(e){}
+  const p=!app&&navigator.clipboard?navigator.clipboard.writeText(x).catch(()=>oldCopy(x)):oldCopy(x);
+  return p.catch(e=>{alert('No se pudo copiar. Mantén presionado el texto para copiarlo.');throw e})
+}
 function saveFile(name,x){
   name=name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,50)||'celestial';name+='.md';
   if(app&&app.save){app.save(name,x);return}
